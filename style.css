@@ -1,5 +1,6 @@
 body {
   min-height: max(884px, 100dvh);
+  overflow: hidden;
 }
 
 .is-hidden {
@@ -101,6 +102,10 @@ body {
   z-index: 9999;
   animation: flash-white 200ms linear forwards;
   pointer-events: none;
+}
+
+.journey-panel {
+  width: 100%;
 }
 
 @keyframes flash-white {

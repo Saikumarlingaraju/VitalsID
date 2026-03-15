@@ -44,6 +44,8 @@
   const cameraFallbackMessage = document.getElementById("camera-fallback-message");
   const btnRetryCamera = document.getElementById("btn-retry-camera");
   const journeyStep = document.getElementById("journey-step");
+  const journeyGuidance = document.getElementById("journey-guidance");
+  const journeyProgress = document.getElementById("journey-progress");
   const phraseTarget = document.getElementById("phrase-target");
   const phraseStatus = document.getElementById("phrase-status");
   const btnPhraseDone = document.getElementById("btn-phrase-done");
@@ -51,6 +53,11 @@
   const spectrogram = document.getElementById("spectrogram");
   const fusionScore = document.getElementById("fusion-score");
   const verdictBadge = document.getElementById("verdict-badge");
+  const phaseHandshake = document.getElementById("phase-handshake");
+  const phaseBio = document.getElementById("phase-bio");
+  const phasePupil = document.getElementById("phase-pupil");
+  const phaseAudio = document.getElementById("phase-audio");
+  const phaseVerdict = document.getElementById("phase-verdict");
 
   // -----------------------------
   // Runtime state
@@ -120,6 +127,41 @@
     }
   }
 
+  function setJourneyGuidance(text) {
+    if (journeyGuidance) {
+      journeyGuidance.textContent = text;
+    }
+  }
+
+  function setJourneyProgress(percent) {
+    if (journeyProgress) {
+      const safe = Math.max(0, Math.min(100, percent));
+      journeyProgress.style.width = `${safe.toFixed(1)}%`;
+    }
+  }
+
+  function setPhasePanel(phase) {
+    const panelMap = {
+      handshake: phaseHandshake,
+      bio: phaseBio,
+      pupil: phasePupil,
+      audio: phaseAudio,
+      verdict: phaseVerdict,
+    };
+
+    Object.entries(panelMap).forEach(([key, panel]) => {
+      if (!panel) {
+        return;
+      }
+
+      if (key === phase) {
+        panel.classList.remove("hidden");
+      } else {
+        panel.classList.add("hidden");
+      }
+    });
+  }
+
   function updateFusionScoreDisplay(value) {
     if (fusionScore) {
       fusionScore.textContent = value.toFixed(1);
@@ -156,7 +198,10 @@
   }
 
   function resetJourneyUi() {
-    setJourneyStep("Handshake • 0-5s");
+    setJourneyStep("Step 1/5 - Face Scan");
+    setJourneyGuidance("Step 1: Face Handshake");
+    setJourneyProgress(0);
+    setPhasePanel("handshake");
     setVerdict("progress");
     updateFusionScoreDisplay(0);
 
@@ -174,6 +219,11 @@
     }
     if (spectrogram) {
       spectrogram.classList.remove("spec-active");
+    }
+
+    if (btnPhraseDone) {
+      btnPhraseDone.disabled = true;
+      btnPhraseDone.classList.add("opacity-50", "cursor-not-allowed");
     }
   }
 
@@ -203,20 +253,39 @@
 
     journeyTimerId = window.setInterval(() => {
       const elapsed = Date.now() - journeyStartMs;
+      const progressPercent = (elapsed / JOURNEY_DURATION_MS) * 100;
+      setJourneyProgress(progressPercent);
 
-      if (elapsed <= 5000) {
-        setJourneyStep("Handshake • 0-5s");
+      if (elapsed <= 6000) {
+        setJourneyStep("Step 1/5 - Face Scan");
+        setJourneyGuidance("Step 1: Face Handshake");
+        setPhasePanel("handshake");
         if (faceDetected) {
           handshakeObservedMs += 250;
         }
-      } else if (elapsed <= 10000) {
-        setJourneyStep("Flash Challenge • 5-10s");
+      } else if (elapsed <= 12000) {
+        setJourneyStep("Step 2/5 - Biological Signature");
+        setJourneyGuidance("Step 2: Biological Signature");
+        setPhasePanel("bio");
+      } else if (elapsed <= 18000) {
+        setJourneyStep("Step 3/5 - Pupil Muscle Test");
+        setJourneyGuidance("Step 3: Pupil Muscle Test");
+        setPhasePanel("pupil");
+
         if (!flashAutoTriggered) {
           flashAutoTriggered = true;
           triggerFlashChallenge();
         }
-      } else if (elapsed <= 20000) {
-        setJourneyStep("Grid + Audio • 10-20s");
+      } else if (elapsed <= 25000) {
+        setJourneyStep("Step 4/5 - Audio Visual Analysis");
+        setJourneyGuidance("Step 4: Audio Visual Analysis");
+        setPhasePanel("audio");
+
+        if (btnPhraseDone) {
+          btnPhraseDone.disabled = false;
+          btnPhraseDone.classList.remove("opacity-50", "cursor-not-allowed");
+        }
+
         if (phraseTarget) {
           phraseTarget.textContent = currentPhrase;
         }
@@ -231,7 +300,10 @@
           avSyncBadge.textContent = phraseConfirmed ? "LIP-SYNC: OK" : "LIP-SYNC: TESTING";
         }
       } else if (elapsed <= JOURNEY_DURATION_MS) {
-        setJourneyStep("Verdict • 20-30s");
+        setJourneyStep("Step 5/5 - Final Verdict");
+        setJourneyGuidance("Step 5: Confidence Fusion Verdict");
+        setPhasePanel("verdict");
+
         if (spectrogram) {
           spectrogram.classList.remove("spec-active");
         }
@@ -240,6 +312,8 @@
         updateFusionScoreDisplay(score);
         setVerdict(score >= 75 ? "granted" : "denied");
         setJourneyStep("Verification Complete");
+        setJourneyGuidance(score >= 75 ? "Verification Passed" : "Verification Failed");
+        setJourneyProgress(100);
         stopJourney();
         return;
       }
@@ -551,6 +625,7 @@
     targetBpm = 72;
     smoothedBpm = 0;
     smoothedLandmarks = null;
+    scanningStarted = false;
     stopJourney();
     setBpm(0);
     setHeartbeatActive(false);
@@ -563,25 +638,28 @@
     constrictionLabel.className = "text-slate-400";
     constrictionBar.className = "bg-slate-500 h-full w-[20%] transition-all duration-500";
 
-    // Ensure previous tracks are released before reacquiring camera.
+    // Ensure previous tracks are released.
     if (mediaStream) {
       mediaStream.getTracks().forEach((track) => track.stop());
       mediaStream = null;
     }
 
-    try {
-      showInitOverlay();
-      hideCameraFallback();
+    if (cameraLoop && typeof cameraLoop.stop === "function") {
+      cameraLoop.stop();
+      cameraLoop = null;
+    }
 
-      await initWebcam();
-      await initFaceMeshPipeline();
-      await new Promise((resolve) => window.setTimeout(resolve, 500));
-      hideInitOverlay();
-      startJourney();
-    } catch (error) {
-      console.error("Reset to active failed:", error);
-      hideInitOverlay();
-      alert("Unable to reset camera session. Please refresh the page.");
+    hideCameraFallback();
+    setScanControlsEnabled(false);
+    setIdleOverlayVisible(true);
+    resetJourneyUi();
+    setJourneyStep("Ready - Tap Start Scan");
+    setJourneyGuidance("Step 1: Face Handshake");
+
+    if (btnStartScan) {
+      btnStartScan.disabled = false;
+      btnStartScan.classList.remove("opacity-60", "cursor-not-allowed");
+      btnStartScan.innerHTML = '<span class="material-symbols-outlined text-sm">play_arrow</span>START SCAN';
     }
   }
 
@@ -757,7 +835,9 @@
   setScanControlsEnabled(false);
   setIdleOverlayVisible(true);
   resetJourneyUi();
-  setJourneyStep("Ready • Tap Start Scan");
+  setJourneyStep("Ready - Tap Start Scan");
+  setJourneyGuidance("Step 1: Face Handshake");
+  setPhasePanel("handshake");
 
   if (btnStartScan) {
     btnStartScan.addEventListener("click", boot);

@@ -71,40 +71,33 @@
     </div>
 
     <!-- Active Scan Screen (default) -->
-    <div id="screen-active" class="relative flex min-h-screen flex-col overflow-x-hidden">
-      <header class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md sticky top-0 z-50">
+    <div id="screen-active" class="relative flex h-screen flex-col overflow-hidden">
+      <header class="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md">
         <div class="flex items-center gap-3">
           <div class="text-primary flex items-center">
             <span class="material-symbols-outlined text-3xl">shield_person</span>
           </div>
-          <h1 class="text-xl font-bold tracking-tight">
+          <h1 class="text-lg md:text-xl font-bold tracking-tight">
             VitalsID <span class="text-primary/60 font-light mx-2">|</span>
-            <span class="text-sm uppercase tracking-widest text-slate-500 dark:text-slate-400">Secure KYC</span>
+            <span class="text-[11px] md:text-sm uppercase tracking-widest text-slate-500 dark:text-slate-400">Secure KYC</span>
           </h1>
         </div>
-        <div class="flex items-center gap-4">
-          <div class="hidden md:flex flex-col items-end">
+        <div class="flex items-center gap-3">
+          <div class="hidden sm:flex flex-col items-end">
             <span class="text-[10px] text-slate-500 uppercase tracking-widest">Verification Stage</span>
-            <span id="journey-step" class="text-xs font-semibold text-slate-200">Handshake • 0-5s</span>
+            <span id="journey-step" class="text-xs font-semibold text-slate-200">Ready - Tap Start Scan</span>
           </div>
-          <div class="hidden md:flex flex-col items-end">
-            <span class="text-xs text-slate-500 uppercase">Operator ID</span>
-            <span class="text-sm font-mono">VX-7729-ALPHA</span>
-          </div>
-          <div class="size-10 rounded-full border border-white/20 bg-white/5 flex items-center justify-center">
+          <div class="size-9 rounded-full border border-white/20 bg-white/5 flex items-center justify-center">
             <span class="material-symbols-outlined text-primary">account_circle</span>
           </div>
         </div>
       </header>
 
-      <main class="flex-1 p-4 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto w-full">
-        <div class="lg:col-span-8 space-y-6">
-          <div class="glass-panel rounded-xl overflow-hidden relative border border-white/10 pulse-border">
-            <div id="scan-viewport" class="aspect-video relative bg-black flex items-center justify-center overflow-hidden">
-              <!-- Hidden processing video: MediaPipe reads from this element -->
+      <main class="flex-1 min-h-0 p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 max-w-6xl mx-auto w-full">
+        <section class="lg:col-span-7 flex min-h-0">
+          <div class="glass-panel rounded-xl overflow-hidden relative border border-white/10 pulse-border w-full flex flex-col">
+            <div id="scan-viewport" class="flex-1 min-h-[250px] md:min-h-[320px] relative bg-black overflow-hidden">
               <video id="inputVideo" class="hidden" autoplay muted playsinline></video>
-
-              <!-- Main HUD output canvas: webcam frame + 3D mesh overlay -->
               <canvas id="outputCanvas" class="cv-canvas"></canvas>
 
               <div id="scan-idle-overlay" class="absolute inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-sm">
@@ -115,9 +108,10 @@
               </div>
 
               <div class="absolute top-4 left-4 flex flex-col gap-1 pointer-events-none z-20">
-                <div class="bg-black/50 px-2 py-1 rounded text-[10px] text-slate-200 border border-white/20">3D_MAPPING</div>
-                <div class="bg-black/50 px-2 py-1 rounded text-[10px] text-slate-300 border border-white/20">FOCAL_DEPTH</div>
+                <div class="bg-black/50 px-2 py-1 rounded text-[10px] text-slate-200 border border-white/20">3D MAPPING</div>
+                <div class="bg-black/50 px-2 py-1 rounded text-[10px] text-slate-300 border border-white/20">FOCAL DEPTH</div>
               </div>
+
               <div class="absolute bottom-4 right-4 bg-black/35 backdrop-blur-md p-3 rounded-lg border border-white/20 pointer-events-none z-20">
                 <div class="flex items-center gap-2">
                   <span class="relative flex h-3 w-3">
@@ -125,143 +119,142 @@
                     <span class="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
                   </span>
                   <span class="text-xs font-bold uppercase text-slate-100">Live Feed</span>
-                </div>start-scan" class="bg-white hover:bg-slate-100 text-black px-6 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all">
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 bg-background-dark/80 flex items-center justify-between gap-2 border-t border-white/10">
+              <div class="flex items-center gap-2 flex-wrap">
+                <button id="btn-start-scan" class="bg-white hover:bg-slate-100 text-black px-4 py-2 rounded-lg text-xs md:text-sm font-semibold flex items-center gap-1.5 transition-all">
                   <span class="material-symbols-outlined text-sm">play_arrow</span>
                   START SCAN
                 </button>
-                <button id="btn-recalibrate" class="bg-primary/95 hover:bg-white text-black px-6 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all" disabled>
+                <button id="btn-recalibrate" class="bg-primary/95 hover:bg-white text-black px-4 py-2 rounded-lg text-xs md:text-sm font-semibold flex items-center gap-1.5 transition-all" disabled>
                   <span class="material-symbols-outlined text-sm">restart_alt</span>
                   RE-CALIBRATE
                 </button>
-                <button id="btn-override" class="bg-white/5 hover:bg-white/10 border border-white/20 text-slate-100 px-4 py-2 rounded-lg text-sm font-semibold transition-all" disabled
-            <div class="p-4 bg-background-dark/80 flex items-center justify-between border-t border-white/10">
-              <div class="flex gap-4">
-                <button id="btn-recalibrate" class="bg-primary/95 hover:bg-white text-black px-6 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all">
-                  <span class="material-symbols-outlined text-sm">restart_alt</span>
-                  RE-CALIBRATE
-                </button>
-                <button id="btn-override" class="bg-white/5 hover:bg-white/10 border border-white/20 text-slate-100 px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+                <button id="btn-override" class="bg-white/5 hover:bg-white/10 border border-white/20 text-slate-100 px-4 py-2 rounded-lg text-xs md:text-sm font-semibold transition-all" disabled>
                   MANUAL OVERRIDE
                 </button>
               </div>
-              <div class="text-slate-400 font-mono text-sm tracking-tighter">SYS 99.8%</div>
+              <div class="text-slate-400 font-mono text-xs tracking-tight">SYS 99.8%</div>
             </div>
           </div>
+        </section>
 
-          <div class="glass-panel p-6 rounded-xl relative overflow-hidden">
-            <div class="flex items-center justify-between mb-4">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-slate-200">ecg_heart</span>
-                <h3 class="font-bold text-lg">Biological Signature</h3>
-              </div>
-              <div class="flex items-center gap-4">
-                <div class="text-right">
-                  <div class="text-[10px] text-slate-500 uppercase">Heart Rate (rPPG)</div>
-                  <div class="text-2xl font-bold text-slate-100">
-                    <span id="bpm-display">0</span> <span class="text-xs font-normal">BPM</span>
+        <section class="lg:col-span-5 min-h-0">
+          <div class="glass-panel rounded-xl border border-white/10 h-full p-5 flex flex-col">
+            <div class="mb-4">
+              <p class="text-[10px] uppercase tracking-[0.2em] text-slate-500">30 Second Verification Journey</p>
+              <h2 id="journey-guidance" class="mt-1 text-lg font-semibold text-slate-100">Step 1: Face Handshake</h2>
+            </div>
+
+            <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mb-4">
+              <div id="journey-progress" class="h-full w-[0%] bg-white/80 transition-all duration-300"></div>
+            </div>
+
+            <div class="flex-1 min-h-0 overflow-hidden">
+              <section id="phase-handshake" class="journey-panel h-full flex flex-col justify-center">
+                <p class="text-xs uppercase text-slate-400 tracking-widest">Step 1</p>
+                <h3 class="mt-2 text-2xl font-bold text-slate-100">Face Scanning Procedure</h3>
+                <p class="mt-2 text-sm text-slate-300">Hold your face centered and still while we build your baseline geometry map.</p>
+              </section>
+
+              <section id="phase-bio" class="journey-panel hidden h-full">
+                <div class="flex items-center justify-between mb-4">
+                  <div>
+                    <p class="text-xs uppercase text-slate-400 tracking-widest">Step 2</p>
+                    <h3 class="text-xl font-bold">Biological Signature</h3>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-[10px] text-slate-500 uppercase">Heart Rate (rPPG)</div>
+                    <div class="text-3xl font-bold text-slate-100"><span id="bpm-display">0</span><span class="text-xs ml-1">BPM</span></div>
                   </div>
                 </div>
-                <div class="h-8 w-px bg-white/15"></div>
-                <div class="text-right">
-                  <div class="text-[10px] text-slate-500 uppercase">Oxygen Sat.</div>
-                  <div class="text-2xl font-bold text-slate-200">98<span class="text-xs font-normal">%</span></div>
+                <div class="h-28 w-full bg-black/40 rounded-lg flex items-center justify-center relative overflow-hidden">
+                  <svg id="heartbeat-svg" class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 400 100">
+                    <path id="heartbeat-path" d="M0 50 L400 50" fill="none" stroke="#f3f4f6" stroke-width="2.5" stroke-linecap="round"></path>
+                  </svg>
+                  <div class="absolute inset-0 bg-gradient-to-r from-background-dark/80 via-transparent to-background-dark/80 pointer-events-none"></div>
                 </div>
-              </div>
-            </div>
+              </section>
 
-            <div class="h-24 w-full bg-black/40 rounded-lg flex items-center justify-center relative overflow-hidden">
-              <svg id="heartbeat-svg" class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 400 100">
-                <path id="heartbeat-path" d="M0 50 L400 50" fill="none" stroke="#f3f4f6" stroke-width="2.5" stroke-linecap="round"></path>
-              </svg>
-              <div class="absolute inset-0 bg-gradient-to-r from-background-dark/80 via-transparent to-background-dark/80 pointer-events-none"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-4 space-y-6">
-          <div class="glass-panel p-5 rounded-xl border-l-2 border-l-white/20">
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest">Ocular Analysis</h4>
-                <h3 class="text-lg font-bold">Pupil Miosis Test</h3>
-              </div>
-              <span id="pupil-badge" class="bg-white/5 text-slate-300 text-[10px] font-semibold px-2 py-1 rounded border border-white/20">REFLEX: PENDING</span>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div class="space-y-1">
-                <div class="aspect-square rounded-lg bg-black/40 border border-white/10"></div>
-                <p class="text-[10px] text-center text-slate-400 uppercase">Pre-Flash</p>
-              </div>
-              <div class="space-y-1">
-                <div class="aspect-square rounded-lg bg-black/40 border border-white/10"></div>
-                <p class="text-[10px] text-center text-slate-400 uppercase">Post-Flash</p>
-              </div>
-            </div>
-            <div class="mt-4 pt-4 border-t border-white/10">
-              <div class="flex justify-between text-[10px] mb-1">
-                <span class="text-slate-500 uppercase">Constriction Rate</span>
-                <span id="constriction-label" class="text-slate-400">Awaiting Flash Test</span>
-              </div>
-              <div class="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
-                <div id="constriction-bar" class="bg-slate-500 h-full w-[20%] transition-all duration-500"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="glass-panel p-5 rounded-xl border-l-2 border-l-white/20">
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest">Temporal Analysis</h4>
-                <h3 class="text-lg font-bold">Audio/Visual Sync</h3>
-              </div>
-              <span id="av-sync-badge" class="bg-white/5 text-slate-300 text-[10px] font-semibold px-2 py-1 rounded border border-white/20">LIP-SYNC: PENDING</span>
-            </div>
-            <div class="mb-3 rounded-lg border border-white/10 bg-black/25 px-3 py-2">
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-[10px] uppercase text-slate-500">Say The Phrase</p>
-                <p id="phrase-status" class="text-[10px] text-slate-400">Awaiting Phase</p>
-              </div>
-              <p id="phrase-target" class="mt-1 text-sm font-semibold tracking-wide text-slate-100">--</p>
-              <button id="btn-phrase-done" class="mt-2 w-full rounded-md border border-white/20 bg-white/10 py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/20">
-                I Said The Phrase
-              </button>
-            </div>
-            <div class="space-y-4">
-              <div id="spectrogram" class="h-16 w-full bg-black/40 rounded-lg relative flex items-center p-2">
-                <div class="absolute left-1/2 top-0 bottom-0 w-px bg-white/20 z-10"></div>
-                <div class="flex-1 flex items-center justify-center gap-1">
-                  <div class="spec-bar w-1 h-4 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-8 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-6 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-10 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-4 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-12 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-8 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-2 bg-slate-300 rounded-full"></div>
-                  <div class="spec-bar w-1 h-6 bg-slate-300 rounded-full"></div>
+              <section id="phase-pupil" class="journey-panel hidden h-full">
+                <div class="flex items-start justify-between mb-4">
+                  <div>
+                    <p class="text-xs uppercase text-slate-400 tracking-widest">Step 3</p>
+                    <h3 class="text-xl font-bold">Pupil Muscle Test</h3>
+                  </div>
+                  <span id="pupil-badge" class="bg-white/5 text-slate-300 text-[10px] font-semibold px-2 py-1 rounded border border-white/20">REFLEX: PENDING</span>
                 </div>
-              </div>
-              <div class="flex justify-between items-center text-[10px] font-mono text-slate-500">
-                <span>-100MS</span>
-                <span class="text-slate-300">STALENESS: 12MS</span>
-                <span>+100MS</span>
-              </div>
-            </div>
-          </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="space-y-1">
+                    <div class="aspect-square rounded-lg bg-black/40 border border-white/10"></div>
+                    <p class="text-[10px] text-center text-slate-400 uppercase">Pre-Flash</p>
+                  </div>
+                  <div class="space-y-1">
+                    <div class="aspect-square rounded-lg bg-black/40 border border-white/10"></div>
+                    <p class="text-[10px] text-center text-slate-400 uppercase">Post-Flash</p>
+                  </div>
+                </div>
+                <div class="mt-4 pt-4 border-t border-white/10">
+                  <div class="flex justify-between text-[10px] mb-1">
+                    <span class="text-slate-500 uppercase">Constriction Rate</span>
+                    <span id="constriction-label" class="text-slate-400">Awaiting Flash Test</span>
+                  </div>
+                  <div class="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
+                    <div id="constriction-bar" class="bg-slate-500 h-full w-[20%] transition-all duration-500"></div>
+                  </div>
+                </div>
+              </section>
 
-          <div class="bg-white/5 rounded-xl p-5 border border-white/10">
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <h4 class="text-xs font-semibold uppercase text-slate-300">Confidence Fusion Score</h4>
-              <span id="verdict-badge" class="rounded border border-white/20 bg-white/10 px-2 py-1 text-[10px] font-semibold text-slate-200">IN PROGRESS</span>
+              <section id="phase-audio" class="journey-panel hidden h-full">
+                <div class="flex items-start justify-between mb-4">
+                  <div>
+                    <p class="text-xs uppercase text-slate-400 tracking-widest">Step 4</p>
+                    <h3 class="text-xl font-bold">Audio Visual Analysis</h3>
+                  </div>
+                  <span id="av-sync-badge" class="bg-white/5 text-slate-300 text-[10px] font-semibold px-2 py-1 rounded border border-white/20">LIP-SYNC: PENDING</span>
+                </div>
+                <div class="mb-3 rounded-lg border border-white/10 bg-black/25 px-3 py-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-[10px] uppercase text-slate-500">Say The Phrase</p>
+                    <p id="phrase-status" class="text-[10px] text-slate-400">Awaiting Phase</p>
+                  </div>
+                  <p id="phrase-target" class="mt-1 text-sm font-semibold tracking-wide text-slate-100">--</p>
+                  <button id="btn-phrase-done" class="mt-2 w-full rounded-md border border-white/20 bg-white/10 py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/20">I Said The Phrase</button>
+                </div>
+                <div id="spectrogram" class="h-16 w-full bg-black/40 rounded-lg relative flex items-center p-2">
+                  <div class="absolute left-1/2 top-0 bottom-0 w-px bg-white/20 z-10"></div>
+                  <div class="flex-1 flex items-center justify-center gap-1">
+                    <div class="spec-bar w-1 h-4 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-8 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-6 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-10 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-4 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-12 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-8 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-2 bg-slate-300 rounded-full"></div>
+                    <div class="spec-bar w-1 h-6 bg-slate-300 rounded-full"></div>
+                  </div>
+                </div>
+              </section>
+
+              <section id="phase-verdict" class="journey-panel hidden h-full flex flex-col justify-center">
+                <div class="mb-3 flex items-center justify-between gap-2">
+                  <h4 class="text-xs font-semibold uppercase text-slate-300">Confidence Fusion Score</h4>
+                  <span id="verdict-badge" class="rounded border border-white/20 bg-white/10 px-2 py-1 text-[10px] font-semibold text-slate-200">IN PROGRESS</span>
+                </div>
+                <div class="text-5xl font-bold mb-4"><span id="fusion-score">0.0</span><span class="text-lg text-slate-500">%</span></div>
+                <ul class="space-y-2 text-sm text-slate-300">
+                  <li>Face Geometry Verified</li>
+                  <li>Liveness Detection Passed</li>
+                  <li>Challenge Response Matched</li>
+                </ul>
+              </section>
             </div>
-            <div class="text-4xl font-bold mb-4"><span id="fusion-score">0.0</span><span class="text-lg text-slate-500">%</span></div>
-            <ul class="space-y-2">
-              <li class="flex items-center gap-2 text-xs"><span class="material-symbols-outlined text-slate-200 text-sm">check_circle</span> Face Geometry Verified</li>
-              <li class="flex items-center gap-2 text-xs"><span class="material-symbols-outlined text-slate-200 text-sm">check_circle</span> Liveness Detection Passed</li>
-              <li class="flex items-center gap-2 text-xs"><span class="material-symbols-outlined text-slate-200 text-sm">check_circle</span> Challenge Response Matched</li>
-            </ul>
           </div>
-        </div>
+        </section>
       </main>
     </div>
 
