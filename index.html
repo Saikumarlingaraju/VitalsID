@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>VitalsID | The Biological Firewall</title>
+
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              primary: "#f5f5f7",
+              emergency: "#ff1744",
+              "accent-cyan": "#f5f5f7",
+              "accent-blue": "#f5f5f7",
+              "background-light": "#f5f5f7",
+              "background-dark": "#0b0b0f",
+            },
+            fontFamily: {
+              display: [
+                "-apple-system",
+                "BlinkMacSystemFont",
+                "SF Pro Text",
+                "SF Pro Display",
+                "Helvetica Neue",
+                "Arial",
+                "sans-serif",
+              ],
+            },
+            borderRadius: {
+              DEFAULT: "0.25rem",
+              lg: "0.5rem",
+              xl: "0.75rem",
+              full: "9999px",
+            },
+          },
+        },
+      };
+    </script>
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="style.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+  </head>
+
+  <body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen">
+    <div id="init-overlay" class="hidden is-hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/65 backdrop-blur-md transition-opacity duration-300">
+      <div class="glass-panel rounded-xl px-8 py-6 text-center border border-white/20">
+        <div class="mx-auto mb-4 size-8 rounded-full border-2 border-white/30 border-t-white animate-spin"></div>
+        <p class="text-sm font-semibold tracking-wide text-slate-100">Initializing Secure Scan...</p>
+      </div>
+    </div>
+
+    <div id="camera-fallback" class="hidden fixed inset-0 z-[110] items-center justify-center bg-black/80 backdrop-blur-lg px-6">
+      <div class="glass-panel w-full max-w-md rounded-2xl border border-white/20 p-6 text-center">
+        <span class="material-symbols-outlined text-4xl text-slate-100">videocam_off</span>
+        <h2 class="mt-3 text-lg font-semibold text-slate-100">Camera Access Required</h2>
+        <p id="camera-fallback-message" class="mt-2 text-sm text-slate-300">Please allow camera permission to continue biometric verification.</p>
+        <button id="btn-retry-camera" class="mt-5 w-full rounded-lg bg-white text-black py-2.5 text-sm font-semibold hover:bg-slate-100 transition-colors">Retry Camera Access</button>
+      </div>
+    </div>
+
+    <!-- Active Scan Screen (default) -->
+    <div id="screen-active" class="relative flex min-h-screen flex-col overflow-x-hidden">
+      <header class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md sticky top-0 z-50">
+        <div class="flex items-center gap-3">
+          <div class="text-primary flex items-center">
+            <span class="material-symbols-outlined text-3xl">shield_person</span>
+          </div>
+          <h1 class="text-xl font-bold tracking-tight">
+            VitalsID <span class="text-primary/60 font-light mx-2">|</span>
+            <span class="text-sm uppercase tracking-widest text-slate-500 dark:text-slate-400">Secure KYC</span>
+          </h1>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="hidden md:flex flex-col items-end">
+            <span class="text-[10px] text-slate-500 uppercase tracking-widest">Verification Stage</span>
+            <span id="journey-step" class="text-xs font-semibold text-slate-200">Handshake • 0-5s</span>
+          </div>
+          <div class="hidden md:flex flex-col items-end">
+            <span class="text-xs text-slate-500 uppercase">Operator ID</span>
+            <span class="text-sm font-mono">VX-7729-ALPHA</span>
+          </div>
+          <div class="size-10 rounded-full border border-white/20 bg-white/5 flex items-center justify-center">
+            <span class="material-symbols-outlined text-primary">account_circle</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto w-full">
+        <div class="lg:col-span-8 space-y-6">
+          <div class="glass-panel rounded-xl overflow-hidden relative border border-white/10 pulse-border">
+            <div id="scan-viewport" class="aspect-video relative bg-black flex items-center justify-center overflow-hidden">
+              <!-- Hidden processing video: MediaPipe reads from this element -->
+              <video id="inputVideo" class="hidden" autoplay muted playsinline></video>
+
+              <!-- Main HUD output canvas: webcam frame + 3D mesh overlay -->
+              <canvas id="outputCanvas" class="cv-canvas"></canvas>
+
+              <div id="scan-idle-overlay" class="absolute inset-0 z-30 flex items-center justify-center bg-black/45 backdrop-blur-sm">
+                <div class="rounded-xl border border-white/20 bg-black/35 px-6 py-4 text-center">
+                  <p class="text-xs uppercase tracking-widest text-slate-400">Verification Ready</p>
+                  <p class="mt-1 text-sm font-semibold text-slate-100">Tap Start Scan to begin</p>
+                </div>
+              </div>
+
+              <div class="absolute top-4 left-4 flex flex-col gap-1 pointer-events-none z-20">
+                <div class="bg-black/50 px-2 py-1 rounded text-[10px] text-slate-200 border border-white/20">3D_MAPPING</div>
+                <div class="bg-black/50 px-2 py-1 rounded text-[10px] text-slate-300 border border-white/20">FOCAL_DEPTH</div>
+              </div>
+              <div class="absolute bottom-4 right-4 bg-black/35 backdrop-blur-md p-3 rounded-lg border border-white/20 pointer-events-none z-20">
+                <div class="flex items-center gap-2">
+                  <span class="relative flex h-3 w-3">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-30"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
+                  </span>
+                  <span class="text-xs font-bold uppercase text-slate-100">Live Feed</span>
+                </div>start-scan" class="bg-white hover:bg-slate-100 text-black px-6 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all">
+                  <span class="material-symbols-outlined text-sm">play_arrow</span>
+                  START SCAN
+                </button>
+                <button id="btn-recalibrate" class="bg-primary/95 hover:bg-white text-black px-6 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all" disabled>
+                  <span class="material-symbols-outlined text-sm">restart_alt</span>
+                  RE-CALIBRATE
+                </button>
+                <button id="btn-override" class="bg-white/5 hover:bg-white/10 border border-white/20 text-slate-100 px-4 py-2 rounded-lg text-sm font-semibold transition-all" disabled
+            <div class="p-4 bg-background-dark/80 flex items-center justify-between border-t border-white/10">
+              <div class="flex gap-4">
+                <button id="btn-recalibrate" class="bg-primary/95 hover:bg-white text-black px-6 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all">
+                  <span class="material-symbols-outlined text-sm">restart_alt</span>
+                  RE-CALIBRATE
+                </button>
+                <button id="btn-override" class="bg-white/5 hover:bg-white/10 border border-white/20 text-slate-100 px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+                  MANUAL OVERRIDE
+                </button>
+              </div>
+              <div class="text-slate-400 font-mono text-sm tracking-tighter">SYS 99.8%</div>
+            </div>
+          </div>
+
+          <div class="glass-panel p-6 rounded-xl relative overflow-hidden">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-slate-200">ecg_heart</span>
+                <h3 class="font-bold text-lg">Biological Signature</h3>
+              </div>
+              <div class="flex items-center gap-4">
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-500 uppercase">Heart Rate (rPPG)</div>
+                  <div class="text-2xl font-bold text-slate-100">
+                    <span id="bpm-display">0</span> <span class="text-xs font-normal">BPM</span>
+                  </div>
+                </div>
+                <div class="h-8 w-px bg-white/15"></div>
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-500 uppercase">Oxygen Sat.</div>
+                  <div class="text-2xl font-bold text-slate-200">98<span class="text-xs font-normal">%</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="h-24 w-full bg-black/40 rounded-lg flex items-center justify-center relative overflow-hidden">
+              <svg id="heartbeat-svg" class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 400 100">
+                <path id="heartbeat-path" d="M0 50 L400 50" fill="none" stroke="#f3f4f6" stroke-width="2.5" stroke-linecap="round"></path>
+              </svg>
+              <div class="absolute inset-0 bg-gradient-to-r from-background-dark/80 via-transparent to-background-dark/80 pointer-events-none"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-6">
+          <div class="glass-panel p-5 rounded-xl border-l-2 border-l-white/20">
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest">Ocular Analysis</h4>
+                <h3 class="text-lg font-bold">Pupil Miosis Test</h3>
+              </div>
+              <span id="pupil-badge" class="bg-white/5 text-slate-300 text-[10px] font-semibold px-2 py-1 rounded border border-white/20">REFLEX: PENDING</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <div class="aspect-square rounded-lg bg-black/40 border border-white/10"></div>
+                <p class="text-[10px] text-center text-slate-400 uppercase">Pre-Flash</p>
+              </div>
+              <div class="space-y-1">
+                <div class="aspect-square rounded-lg bg-black/40 border border-white/10"></div>
+                <p class="text-[10px] text-center text-slate-400 uppercase">Post-Flash</p>
+              </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-white/10">
+              <div class="flex justify-between text-[10px] mb-1">
+                <span class="text-slate-500 uppercase">Constriction Rate</span>
+                <span id="constriction-label" class="text-slate-400">Awaiting Flash Test</span>
+              </div>
+              <div class="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
+                <div id="constriction-bar" class="bg-slate-500 h-full w-[20%] transition-all duration-500"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-panel p-5 rounded-xl border-l-2 border-l-white/20">
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest">Temporal Analysis</h4>
+                <h3 class="text-lg font-bold">Audio/Visual Sync</h3>
+              </div>
+              <span id="av-sync-badge" class="bg-white/5 text-slate-300 text-[10px] font-semibold px-2 py-1 rounded border border-white/20">LIP-SYNC: PENDING</span>
+            </div>
+            <div class="mb-3 rounded-lg border border-white/10 bg-black/25 px-3 py-2">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[10px] uppercase text-slate-500">Say The Phrase</p>
+                <p id="phrase-status" class="text-[10px] text-slate-400">Awaiting Phase</p>
+              </div>
+              <p id="phrase-target" class="mt-1 text-sm font-semibold tracking-wide text-slate-100">--</p>
+              <button id="btn-phrase-done" class="mt-2 w-full rounded-md border border-white/20 bg-white/10 py-1.5 text-[11px] font-semibold text-slate-100 transition hover:bg-white/20">
+                I Said The Phrase
+              </button>
+            </div>
+            <div class="space-y-4">
+              <div id="spectrogram" class="h-16 w-full bg-black/40 rounded-lg relative flex items-center p-2">
+                <div class="absolute left-1/2 top-0 bottom-0 w-px bg-white/20 z-10"></div>
+                <div class="flex-1 flex items-center justify-center gap-1">
+                  <div class="spec-bar w-1 h-4 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-8 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-6 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-10 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-4 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-12 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-8 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-2 bg-slate-300 rounded-full"></div>
+                  <div class="spec-bar w-1 h-6 bg-slate-300 rounded-full"></div>
+                </div>
+              </div>
+              <div class="flex justify-between items-center text-[10px] font-mono text-slate-500">
+                <span>-100MS</span>
+                <span class="text-slate-300">STALENESS: 12MS</span>
+                <span>+100MS</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white/5 rounded-xl p-5 border border-white/10">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h4 class="text-xs font-semibold uppercase text-slate-300">Confidence Fusion Score</h4>
+              <span id="verdict-badge" class="rounded border border-white/20 bg-white/10 px-2 py-1 text-[10px] font-semibold text-slate-200">IN PROGRESS</span>
+            </div>
+            <div class="text-4xl font-bold mb-4"><span id="fusion-score">0.0</span><span class="text-lg text-slate-500">%</span></div>
+            <ul class="space-y-2">
+              <li class="flex items-center gap-2 text-xs"><span class="material-symbols-outlined text-slate-200 text-sm">check_circle</span> Face Geometry Verified</li>
+              <li class="flex items-center gap-2 text-xs"><span class="material-symbols-outlined text-slate-200 text-sm">check_circle</span> Liveness Detection Passed</li>
+              <li class="flex items-center gap-2 text-xs"><span class="material-symbols-outlined text-slate-200 text-sm">check_circle</span> Challenge Response Matched</li>
+            </ul>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Lockdown Screen (hidden until kill-switch) -->
+    <div id="screen-lockdown" class="hidden relative flex min-h-screen w-full flex-col bg-red-950/20 dark:bg-[#1a0b08] overflow-x-hidden">
+      <div class="flex items-center bg-red-600/10 backdrop-blur-md border-b border-red-500/30 p-4 justify-between sticky top-0 z-50">
+        <div class="text-emergency flex size-10 shrink-0 items-center justify-center">
+          <span class="material-symbols-outlined text-3xl">shield_person</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <h2 class="text-emergency text-sm font-black leading-tight tracking-[0.2em] uppercase animate-pulse">Critical Security Breach</h2>
+          <p class="text-[10px] text-red-400/80 font-mono">NODE_ID: VX-992-K</p>
+        </div>
+        <div class="flex w-10 items-center justify-end">
+          <button class="flex items-center justify-center rounded-xl h-10 w-10 bg-emergency text-white shadow-[0_0_15px_rgba(255,23,68,0.5)]">
+            <span class="material-symbols-outlined">lock</span>
+          </button>
+        </div>
+      </div>
+
+      <main class="flex-1 flex flex-col gap-6 p-4 md:p-8 max-w-5xl mx-auto w-full">
+        <div class="bg-emergency/10 border-2 border-emergency rounded-xl p-6 text-center backdrop-blur-xl relative overflow-hidden">
+          <h1 class="text-emergency tracking-tighter text-3xl md:text-5xl font-black leading-tight uppercase mb-2">IDENTITY ANOMALY DETECTED</h1>
+          <p class="text-red-400 font-bold text-xl tracking-widest uppercase">Access Denied</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 space-y-6">
+            <div class="relative">
+              <div class="absolute -inset-0.5 bg-emergency rounded-xl blur opacity-20"></div>
+              <div class="relative aspect-video rounded-xl border border-red-500/40 overflow-hidden bg-black/40">
+                <div class="absolute top-4 left-4 flex gap-2 items-center z-10">
+                  <div class="size-2 rounded-full bg-emergency animate-ping"></div>
+                  <span class="text-[10px] font-mono text-emergency uppercase tracking-widest bg-black/60 px-2 py-1 rounded">Live Analysis Trace</span>
+                </div>
+                <canvas id="lockdown-canvas" class="lockdown-canvas"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-black/60 border border-red-500/30 rounded-xl p-4 backdrop-blur-md">
+              <div class="flex justify-between items-center mb-4">
+                <span class="text-xs font-mono text-red-400 uppercase tracking-widest">rPPG Biological Signal</span>
+                <span class="text-emergency font-black text-lg">0 BPM</span>
+              </div>
+              <div class="relative h-24 w-full bg-red-950/20 rounded flex items-center px-4">
+                <div class="w-full h-[2px] bg-emergency shadow-[0_0_15px_#ff1744]"></div>
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <span class="text-[8px] font-mono text-emergency/60 uppercase">No Pulse Detected</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-1 space-y-6">
+            <div class="bg-red-950/40 border border-emergency/40 rounded-xl p-6 backdrop-blur-xl h-full flex flex-col">
+              <div class="flex items-center gap-3 border-b border-red-500/30 pb-4 mb-6">
+                <span class="material-symbols-outlined text-emergency">analytics</span>
+                <h3 class="font-black text-emergency uppercase tracking-wider">Forensics Report</h3>
+              </div>
+              <div class="space-y-4 flex-1">
+                <div class="flex items-start gap-3 p-3 rounded-lg bg-red-600/10 border border-red-500/20">
+                  <span class="material-symbols-outlined text-emergency text-sm">cancel</span>
+                  <div>
+                    <p class="text-xs font-bold text-slate-100">Biological Signature Absent</p>
+                    <p class="text-[10px] text-red-400/80 mt-1">Liveness check failed. Hemoglobin variance 0.0%.</p>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 p-3 rounded-lg bg-red-600/10 border border-red-500/20">
+                  <span class="material-symbols-outlined text-emergency text-sm">cancel</span>
+                  <div>
+                    <p class="text-xs font-bold text-slate-100">Pupil Non-Reactive</p>
+                    <p class="text-[10px] text-red-400/80 mt-1">Light stimulus response test negative.</p>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 p-3 rounded-lg bg-red-600/10 border border-red-500/20">
+                  <span class="material-symbols-outlined text-emergency text-sm">warning</span>
+                  <div>
+                    <p class="text-xs font-bold text-slate-100">Virtual Camera Injection</p>
+                    <p class="text-[10px] text-red-400/80 mt-1">OB-Signature: Stream redirected via kernel hook.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-6 pt-4 border-t border-red-500/30">
+                <button id="btn-reset-active" class="w-full mb-3 py-3 bg-white/10 text-white rounded-lg font-semibold text-xs uppercase tracking-widest border border-white/20 hover:bg-white/20 transition-all">
+                  Reset To Active
+                </button>
+                <button class="w-full py-3 bg-emergency text-white rounded-lg font-black text-xs uppercase tracking-widest shadow-lg shadow-emergency/20 hover:bg-emergency/90 transition-all">
+                  Report Security Incident
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
